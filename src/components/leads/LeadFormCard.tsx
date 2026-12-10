@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowRight, Check, ChevronLeft, X } from "lucide-react";
+import { ArrowRight, ChevronLeft, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useId, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useId, useState } from "react";
 import { consentText, enquiryLocations, enquiryPlotSizes, enquiryQuestions } from "@/data/content";
 import { EASE } from "@/lib/animations";
 import { submitLead, type LeadSource } from "@/lib/crm";
@@ -26,10 +27,10 @@ type Props = {
   onClose?: () => void;
   /** Show the close button on phones only (the hero form on desktop has none). */
   closeMobileOnly?: boolean;
-  /** Close by itself this long after a successful submit. */
-  autoCloseMs?: number;
-  /** Runs after a successful submit. May return the thank-you message to show. */
-  onSuccess?: () => string | void;
+  /** Picks the message on the thank-you page. */
+  thankYouType?: "enquiry" | "brochure" | "view-project";
+  /** Runs right after a successful submit, before the redirect (e.g. start the brochure download). */
+  onSuccess?: () => void;
 };
 
 const label = "mb-1 block text-[11px] font-bold uppercase tracking-[0.18em] text-brick-dark";
@@ -76,10 +77,11 @@ export default function LeadFormCard({
   compact,
   onClose,
   closeMobileOnly,
-  autoCloseMs,
+  thankYouType = "enquiry",
   onSuccess,
 }: Props) {
   const id = useId();
+  const router = useRouter();
   const [step, setStep] = useState<"prefs" | "details">(twoStep ? "prefs" : "details");
   const [location, setLocation] = useState(defaults?.location ?? "");
   const [plotSize, setPlotSize] = useState(defaults?.plotSize ?? "");
@@ -88,21 +90,14 @@ export default function LeadFormCard({
   const [email, setEmail] = useState("");
   const [agree, setAgree] = useState(false);
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
-  const [done, setDone] = useState("");
 
   const prefsReady = Boolean(location && plotSize);
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
   const ready = name.trim().length > 1 && phone.replace(/\D/g, "").length >= 10 && emailOk;
-  const canSubmit = ready && agree && status !== "sending";
-  const buttonText =
-    status === "sending" ? "Please wait…" : !ready ? "Please fill name, phone & email" : !agree ? "Please accept the consent" : submitLabel;
+  const busy = status === "sending" || status === "sent"; // "sent" = redirecting to the thank-you page
+  const canSubmit = ready && agree && !busy;
+  const buttonText = busy ? "Please wait…" : !ready ? "Please fill name, phone & email" : !agree ? "Please accept the consent" : submitLabel;
   const pad = compact ? "px-5 py-4 md:px-7 md:py-6" : "px-6 py-6 md:px-8 md:py-7";
-
-  useEffect(() => {
-    if (status !== "sent" || !autoCloseMs || !onClose) return;
-    const t = setTimeout(onClose, autoCloseMs);
-    return () => clearTimeout(t);
-  }, [status, autoCloseMs, onClose]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -117,8 +112,9 @@ export default function LeadFormCard({
         project,
         ...(twoStep ? { location, plotSize } : {}),
       });
-      setDone(onSuccess?.() || "Thank you! Our team will contact you shortly.");
       setStatus("sent");
+      onSuccess?.();
+      router.push(`/thank-you?type=${thankYouType}`);
     } catch {
       setStatus("error");
     }
@@ -154,85 +150,76 @@ export default function LeadFormCard({
         )}
       </div>
 
-      {status === "sent" ? (
-        <div role="status" className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-          <span className="grid size-12 place-items-center rounded-full bg-gold/20 text-brick">
-            <Check size={24} />
-          </span>
-          <p className="text-sm leading-relaxed text-charcoal">{done}</p>
-        </div>
-      ) : (
-        <AnimatePresence mode="wait" initial={false}>
-          {step === "prefs" ? (
-            <motion.div key="prefs" {...slide} className={pad}>
-              <p className="mb-4 text-[11px] font-bold uppercase tracking-[0.18em] text-brick">Step 1 of 2</p>
-              <div className="space-y-6">
-                <Choices question={enquiryQuestions.location} options={enquiryLocations} value={location} onChange={setLocation} />
-                <Choices question={enquiryQuestions.size} options={enquiryPlotSizes} value={plotSize} onChange={setPlotSize} />
-              </div>
-              <button type="button" disabled={!prefsReady} onClick={() => setStep("details")} className={`${goldButton} mt-7 flex items-center justify-center gap-2`}>
-                {prefsReady ? (
-                  <>
-                    Next <ArrowRight size={16} />
-                  </>
-                ) : (
-                  "Please choose location & size"
-                )}
-              </button>
-            </motion.div>
-          ) : (
-            <motion.form key="details" {...slide} onSubmit={onSubmit} className={pad} aria-label="Enquiry form">
-              {twoStep && (
-                <div className="mb-4 flex items-center justify-between gap-3">
-                  <button type="button" onClick={() => setStep("prefs")} className="flex items-center gap-1 text-xs font-semibold text-brick transition hover:text-brick-dark">
-                    <ChevronLeft size={16} /> Back
-                  </button>
-                  <p className="text-right text-[11px] font-bold uppercase tracking-[0.18em] text-brick">Step 2 of 2</p>
-                </div>
+      <AnimatePresence mode="wait" initial={false}>
+        {step === "prefs" ? (
+          <motion.div key="prefs" {...slide} className={pad}>
+            <p className="mb-4 text-[11px] font-bold uppercase tracking-[0.18em] text-brick">Step 1 of 2</p>
+            <div className="space-y-6">
+              <Choices question={enquiryQuestions.location} options={enquiryLocations} value={location} onChange={setLocation} />
+              <Choices question={enquiryQuestions.size} options={enquiryPlotSizes} value={plotSize} onChange={setPlotSize} />
+            </div>
+            <button type="button" disabled={!prefsReady} onClick={() => setStep("details")} className={`${goldButton} mt-7 flex items-center justify-center gap-2`}>
+              {prefsReady ? (
+                <>
+                  Next <ArrowRight size={16} />
+                </>
+              ) : (
+                "Please choose location & size"
               )}
-              {twoStep && (
-                <p className="mb-4 text-[12px] text-charcoal/80">
-                  {location} · {plotSize}
-                </p>
-              )}
-
-              <div className="grid grid-cols-2 gap-x-5 gap-y-3">
-                <div>
-                  <label htmlFor={`${id}-name`} className={label}>
-                    Name <span className="text-red-600">*</span>
-                  </label>
-                  <input id={`${id}-name`} className={input} value={name} onChange={(e) => setName(e.target.value)} type="text" placeholder="Your Name" autoComplete="name" required />
-                </div>
-                <div>
-                  <label htmlFor={`${id}-phone`} className={label}>
-                    Phone <span className="text-red-600">*</span>
-                  </label>
-                  <input id={`${id}-phone`} className={input} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" placeholder="Your Phone" autoComplete="tel" required />
-                </div>
-                <div className="col-span-2">
-                  <label htmlFor={`${id}-email`} className={label}>
-                    Email <span className="text-red-600">*</span>
-                  </label>
-                  <input id={`${id}-email`} className={input} value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="Your Email" autoComplete="email" required />
-                </div>
+            </button>
+          </motion.div>
+        ) : (
+          <motion.form key="details" {...slide} onSubmit={onSubmit} className={pad} aria-label="Enquiry form">
+            {twoStep && (
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <button type="button" onClick={() => setStep("prefs")} className="flex items-center gap-1 text-xs font-semibold text-brick transition hover:text-brick-dark">
+                  <ChevronLeft size={16} /> Back
+                </button>
+                <p className="text-right text-[11px] font-bold uppercase tracking-[0.18em] text-brick">Step 2 of 2</p>
               </div>
-
-              <label className="mt-4 flex items-start gap-2 text-[10px] leading-snug text-charcoal md:text-[11px]">
-                <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 size-3.5 shrink-0 accent-brick" />
-                {consentText}
-              </label>
-
-              <button type="submit" disabled={!canSubmit} className={`${goldButton} mt-5`}>
-                {buttonText}
-              </button>
-
-              <p role="status" className="mt-3 min-h-4 text-center text-[11px] text-charcoal/70">
-                {status === "error" ? <span className="text-red-700">Something went wrong. Please try again.</span> : "Your information is safe with us. We'll never share your details."}
+            )}
+            {twoStep && (
+              <p className="mb-4 text-[12px] text-charcoal/80">
+                {location} · {plotSize}
               </p>
-            </motion.form>
-          )}
-        </AnimatePresence>
-      )}
+            )}
+
+            <div className="grid grid-cols-2 gap-x-5 gap-y-3">
+              <div>
+                <label htmlFor={`${id}-name`} className={label}>
+                  Name <span className="text-red-600">*</span>
+                </label>
+                <input id={`${id}-name`} className={input} value={name} onChange={(e) => setName(e.target.value)} type="text" placeholder="Your Name" autoComplete="name" required />
+              </div>
+              <div>
+                <label htmlFor={`${id}-phone`} className={label}>
+                  Phone <span className="text-red-600">*</span>
+                </label>
+                <input id={`${id}-phone`} className={input} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" placeholder="Your Phone" autoComplete="tel" required />
+              </div>
+              <div className="col-span-2">
+                <label htmlFor={`${id}-email`} className={label}>
+                  Email <span className="text-red-600">*</span>
+                </label>
+                <input id={`${id}-email`} className={input} value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="Your Email" autoComplete="email" required />
+              </div>
+            </div>
+
+            <label className="mt-4 flex items-start gap-2 text-[10px] leading-snug text-charcoal md:text-[11px]">
+              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 size-3.5 shrink-0 accent-brick" />
+              {consentText}
+            </label>
+
+            <button type="submit" disabled={!canSubmit} className={`${goldButton} mt-5`}>
+              {buttonText}
+            </button>
+
+            <p role="status" className="mt-3 min-h-4 text-center text-[11px] text-charcoal/70">
+              {status === "error" ? <span className="text-red-700">Something went wrong. Please try again.</span> : "Your information is safe with us. We'll never share your details."}
+            </p>
+          </motion.form>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -110,8 +110,10 @@ export default function LeadProvider({ children }: { children: React.ReactNode }
                 source={request.source}
                 project={request.project?.name}
                 onClose={close}
-                autoCloseMs={2800}
-                onSuccess={() => thanks(request.intent, deliver(request))}
+                thankYouType={request.intent ?? "enquiry"}
+                onSuccess={() => {
+                  deliver(request);
+                }}
               />
             </motion.div>
           </motion.div>
