@@ -26,11 +26,24 @@ export default function WhyInvestSection() {
 
       <TextReveal lead="Happy Homes" mark="in Trichy" className="px-5 pt-12 text-center md:pt-16" />
 
+      {/* Mobile / tablet: the image sits between the "Happy Homes in Trichy" heading and the text below. */}
+      <ScrollReveal y={40} className="mt-6 lg:hidden">
+        <Image
+          src={photo.src}
+          alt={photo.alt}
+          width={photo.width}
+          height={photo.height}
+          sizes="105vw"
+          quality={90}
+          className="-ml-[5.1%] h-auto w-[105.1%] max-w-none"
+        />
+      </ScrollReveal>
+
       <div className="grid gap-8 lg:grid-cols-[48%_1fr] lg:gap-[1vw]">
         {/* Empty column on desktop so the text sits beside the family, not over them */}
         <div className="hidden lg:block" />
 
-        <div className="px-5 pt-8 md:px-10 lg:py-12 lg:pl-0 lg:pr-[5.5vw]">
+        <div className="px-5 pb-12 pt-6 md:px-10 lg:py-12 lg:pl-0 lg:pr-[5.5vw]">
           <ScrollReveal>
             <h3 className="max-w-[12em] text-[clamp(2rem,3.6vw,3.8rem)] font-semibold capitalize leading-[1.05] text-charcoal">{investContent.heading}</h3>
           </ScrollReveal>
@@ -47,19 +60,6 @@ export default function WhyInvestSection() {
           </ScrollReveal>
         </div>
       </div>
-
-      {/* Mobile / tablet: the same image sits below the text, with the same left shift */}
-      <ScrollReveal y={40} className="mt-8 lg:hidden">
-        <Image
-          src={photo.src}
-          alt={photo.alt}
-          width={photo.width}
-          height={photo.height}
-          sizes="105vw"
-          quality={90}
-          className="-ml-[5.1%] h-auto w-[105.1%] max-w-none"
-        />
-      </ScrollReveal>
     </section>
   );
 }
