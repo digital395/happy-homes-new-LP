@@ -39,6 +39,14 @@ const input =
 const goldButton =
   "mx-auto block w-full bg-gradient-to-r from-gold to-[#f7c04a] px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-white shadow-[0_8px_22px_rgba(238,159,32,0.35)] transition hover:brightness-110 disabled:bg-none disabled:bg-[#f6dba5] disabled:text-[#a0827a] disabled:shadow-none md:w-auto md:min-w-64";
 
+/** Keeps digits only, drops a pasted/autofilled +91 (or leading 0) prefix, and limits the number to 10 digits. */
+function cleanPhone(raw: string) {
+  let d = raw.replace(/\D/g, "");
+  if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
+  if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+  return d.slice(0, 10);
+}
+
 function Choices({ question, options, value, onChange }: { question: string; options: string[]; value: string; onChange: (v: string) => void }) {
   return (
     <div role="radiogroup" aria-label={question}>
@@ -92,8 +100,9 @@ export default function LeadFormCard({
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
 
   const prefsReady = Boolean(location && plotSize);
+  const phoneOk = /^[6-9]\d{9}$/.test(phone); // 10-digit Indian mobile number
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
-  const ready = name.trim().length > 1 && phone.replace(/\D/g, "").length >= 10 && emailOk;
+  const ready = name.trim().length > 1 && phoneOk && emailOk;
   const busy = status === "sending" || status === "sent"; // "sent" = redirecting to the thank-you page
   const canSubmit = ready && agree && !busy;
   const buttonText = busy ? "Please wait…" : !ready ? "Please fill name, phone & email" : !agree ? "Please accept the consent" : submitLabel;
@@ -106,7 +115,7 @@ export default function LeadFormCard({
     try {
       await submitLead({
         name: name.trim(),
-        phone: phone.trim(),
+        phone,
         email: email.trim(),
         source,
         project,
@@ -195,7 +204,19 @@ export default function LeadFormCard({
                 <label htmlFor={`${id}-phone`} className={label}>
                   Phone <span className="text-red-600">*</span>
                 </label>
-                <input id={`${id}-phone`} className={input} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" placeholder="Your Phone" autoComplete="tel" required />
+                <input
+                  id={`${id}-phone`}
+                  className={input}
+                  value={phone}
+                  onChange={(e) => setPhone(cleanPhone(e.target.value))}
+                  type="tel"
+                  inputMode="numeric"
+                  placeholder="10-digit mobile"
+                  autoComplete="tel-national"
+                  aria-invalid={phone.length === 10 && !phoneOk}
+                  required
+                />
+                {phone.length === 10 && !phoneOk && <p className="mt-1 text-[11px] text-red-600">Mobile numbers start with 6, 7, 8 or 9</p>}
               </div>
               <div className="col-span-2">
                 <label htmlFor={`${id}-email`} className={label}>

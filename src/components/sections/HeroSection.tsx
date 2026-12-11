@@ -2,7 +2,6 @@
 
 import { MessageCircle } from "lucide-react";
 import { motion } from "motion/react";
-import Image from "next/image";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Parallax from "@/components/animations/Parallax";
 import { heroVideo } from "@/data/images";
@@ -24,7 +23,9 @@ export default function HeroSection() {
   const [exiting, setExiting] = useState(false); // headline 1 leaves a little before the reveal
   const [formOpen, setFormOpen] = useState(true); // phones only: form open or collapsed to the floating icon
   const [still, setStill] = useState(false); // desktop: the hanging card stops swaying while it is being used
+  const [playingSrc, setPlayingSrc] = useState(""); // which video file has started playing
   const source = phone ? heroVideo.mobile : heroVideo.desktop;
+  const playing = playingSrc === source.src;
   const hideHeadline = exiting || revealed;
 
   // Safety net: if the video cannot play (blocked autoplay, data saver, slow network),
@@ -43,20 +44,19 @@ export default function HeroSection() {
 
   return (
     <section id="home" className="relative h-svh min-h-[600px] overflow-hidden bg-ink lg:min-h-[680px]">
-      {/* The video covers the whole first screen and eases in. */}
+      {/* The video covers the whole first screen. No poster image: the section stays dark until the video plays, then it fades in. */}
       <motion.div className="absolute inset-0" initial={{ opacity: 0, scale: 1.12 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1.9, ease: HERO_EASE }}>
         <Parallax amount={5}>
-          <Image src={source.poster} alt="" fill preload sizes="100vw" className="object-cover" />
           {mounted && (
             <video
               key={source.src}
-              className="absolute inset-0 size-full object-cover"
+              className={`absolute inset-0 size-full object-cover transition-opacity duration-700 ${playing ? "opacity-100" : "opacity-0"}`}
               autoPlay
               muted
               playsInline
               preload="auto"
-              poster={source.poster}
               aria-hidden="true"
+              onPlaying={() => setPlayingSrc(source.src)}
               onTimeUpdate={(e) => {
                 const t = e.currentTarget.currentTime;
                 if (t >= HERO_TEXT_EXIT_AT) setExiting(true);
